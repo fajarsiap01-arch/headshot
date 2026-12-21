@@ -23,45 +23,20 @@ jobs:
         with:
           gradle-version: '8.5'
 
-      - name: Debug environment
+      - name: Force compileSdk 34
         run: |
-          echo "ANDROID_HOME=$ANDROID_HOME"
-          echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT"
-          ls -la
-          ls -la app/ || true
+          if [ -f "app/build.gradle.kts" ]; then
+            sed -i -E 's/compileSdk *= *[0-9]+/compileSdk = 34/' app/build.gradle.kts
+            sed -i -E 's/compileSdkVersion *[0-9]+/compileSdkVersion 34/' app/build.gradle.kts
+            grep -n compileSdk app/build.gradle.kts || true
+          elif [ -f "app/build.gradle" ]; then
+            sed -i -E 's/compileSdk *= *[0-9]+/compileSdk = 34/' app/build.gradle
+            sed -i -E 's/compileSdkVersion *[0-9]+/compileSdkVersion 34/' app/build.gradle
+            grep -n compileSdk app/build.gradle || true
+          fi
 
       - name: Create local.properties
-        run: |
-          echo "sdk.dir=$ANDROID_HOME" > local.properties
-          cat local.properties
-
-      - name: Fix settings.gradle if needed
-        run: |
-          if [ -f "settings.gradle.kts" ]; then
-            cat settings.gradle.kts
-          elif [ -f "settings.gradle" ]; then
-            cat settings.gradle
-          else
-            echo "settings.gradle tidak ada, membuat baru"
-            cat > settings.gradle.kts << 'EOF'
-          pluginManagement {
-              repositories {
-                  google()
-                  mavenCentral()
-                  gradlePluginPortal()
-              }
-          }
-          dependencyResolutionManagement {
-              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
-              repositories {
-                  google()
-                  mavenCentral()
-              }
-          }
-          rootProject.name = "HeadshotAssist"
-          include(":app")
-          EOF
-          fi
+        run: echo "sdk.dir=$ANDROID_HOME" > local.properties
 
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew || true
