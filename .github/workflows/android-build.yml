@@ -23,6 +23,13 @@ jobs:
         with:
           gradle-version: '8.5'
 
+      - name: Force gradle.properties
+        run: |
+          touch gradle.properties
+          grep -q "android.useAndroidX" gradle.properties || echo "android.useAndroidX=true" >> gradle.properties
+          grep -q "android.enableJetifier" gradle.properties || echo "android.enableJetifier=true" >> gradle.properties
+          cat gradle.properties
+
       - name: Force compileSdk 34
         run: |
           if [ -f "app/build.gradle.kts" ]; then
@@ -36,6 +43,9 @@ jobs:
       - name: Create local.properties
         run: echo "sdk.dir=$ANDROID_HOME" > local.properties
 
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew || true
+
       - name: Build Debug APK
         id: build
         continue-on-error: true
@@ -44,15 +54,15 @@ jobs:
           gradle assembleDebug --stacktrace --no-daemon > build.log 2>&1
           code=$?
           echo "exit_code=$code" >> $GITHUB_OUTPUT
-          tail -n 100 build.log
+          tail -n 120 build.log
           exit $code
 
       - name: Print error to Summary
         if: always()
         run: |
-          echo "## Build Error (100 lines)" >> $GITHUB_STEP_SUMMARY
+          echo "## Build Log (last 120 lines)" >> $GITHUB_STEP_SUMMARY
           echo '```' >> $GITHUB_STEP_SUMMARY
-          tail -n 100 build.log >> $GITHUB_STEP_SUMMARY || echo "no build.log" >> $GITHUB_STEP_SUMMARY
+          tail -n 120 build.log >> $GITHUB_STEP_SUMMARY || echo "no build.log" >> $GITHUB_STEP_SUMMARY
           echo '```' >> $GITHUB_STEP_SUMMARY
 
       - name: Upload build log
