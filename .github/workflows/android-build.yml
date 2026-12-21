@@ -23,49 +23,50 @@ jobs:
         with:
           gradle-version: '8.5'
 
-      - name: Show build.gradle before patch
-        run: |
-          echo "=== app/build.gradle.kts ==="
-          cat app/build.gradle.kts || true
-          echo "=== app/build.gradle ==="
-          cat app/build.gradle || true
-
-      - name: Patch compileSdk to 34
-        run: |
-          python3 - <<'PY'
-          import re, pathlib
-
-          for name in ["app/build.gradle.kts", "app/build.gradle"]:
-              p = pathlib.Path(name)
-              if not p.exists():
-                  continue
-              s = p.read_text()
-              s = re.sub(r'compileSdk\s*=\s*\d+', 'compileSdk = 34', s)
-              s = re.sub(r'compileSdkVersion\s+\d+', 'compileSdkVersion 34', s)
-              s = re.sub(r'compileSdk\s+\d+', 'compileSdk 34', s)
-              s = re.sub(r'targetSdk\s*=\s*\d+', 'targetSdk = 34', s)
-              s = re.sub(r'targetSdkVersion\s+\d+', 'targetSdkVersion 34', s)
-              p.write_text(s)
-              print(f"Patched {name}")
-          PY
-
-      - name: Show build.gradle after patch
-        run: |
-          echo "=== app/build.gradle.kts ==="
-          cat app/build.gradle.kts || true
-          echo "=== app/build.gradle ==="
-          cat app/build.gradle || true
-
       - name: Create local.properties
         run: echo "sdk.dir=$ANDROID_HOME" > local.properties
 
-      - name: Grant execute permission for gradlew
-        run: chmod +x gradlew || true
+      - name: Show project files
+        run: |
+          echo "=== ROOT ==="
+          ls -la
+          echo "=== app/ ==="
+          ls -la app/ || true
+          echo "=== build.gradle.kts ==="
+          cat build.gradle.kts || true
+          echo "=== settings.gradle.kts ==="
+          cat settings.gradle.kts || true
+          echo "=== app/build.gradle.kts ==="
+          cat app/build.gradle.kts || true
 
       - name: Build Debug APK
-        run: gradle assembleDebug --stacktrace --no-daemon --info
+        id: build
+        continue-on-error: true
+        run: |
+          set +e
+          gradle assembleDebug --stacktrace --no-daemon > build.log 2>&1
+          code=$?
+          echo "exit_code=$code" >> $GITHUB_OUTPUT
+          tail -n 120 build.log
+          exit $code
+
+      - name: Print error to Summary
+        if: always()
+        run: |
+          echo "## Build Log (last 120 lines)" >> $GITHUB_STEP_SUMMARY
+          echo '```' >> $GITHUB_STEP_SUMMARY
+          tail -n 120 build.log >> $GITHUB_STEP_SUMMARY || echo "no build.log" >> $GITHUB_STEP_SUMMARY
+          echo '```' >> $GITHUB_STEP_SUMMARY
+
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build.log
 
       - name: Upload APK
+        if: steps.build.outputs.exit_code == '0'
         uses: actions/upload-artifact@v4
         with:
           name: app-debug
