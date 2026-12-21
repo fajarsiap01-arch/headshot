@@ -1,70 +1,82 @@
 package com.assist.headshot
 
-import android.content.Context
-import android.graphics.Bitmap
-import org.tensorflow.lite.Interpreter
-import org.tensorflow.lite.support.common.FileUtil
-import org.tensorflow.lite.support.common.ops.NormalizeOp
-import org.tensorflow.lite.support.image.ImageProcessor
-import org.tensorflow.lite.support.image.TensorImage
-import org.tensorflow.lite.support.image.ops.ResizeOp
+import android.content.Intent
+import android.media.projection.MediaProjectionManager
+import android.net.Uri
+import android.os.Bundle
+import android.provider.Settings
+import android.widget.Button
+import android.widget.TextView
+import android.widget.Toast
+import androidx.appcompat.app.AppCompatActivity
+import com.assist.headshot.R
 
-data class Detection(
-    val x: Float, val y: Float, val w: Float, val h: Float, val conf: Float
-)
+class MainActivity : AppCompatActivity() {
 
-class Detector(context: Context) {
-    private val interpreter: Interpreter
-    private val inputSize = 320
+    private lateinit var status: TextView
 
-    private val imageProcessor = ImageProcessor.Builder()
-        .add(ResizeOp(inputSize, inputSize, ResizeOp.ResizeMethod.BILINEAR))
-        .add(NormalizeOp(0f, 255f))
-        .build()
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_main)
+        status = findViewById(R.id.status)
 
-    init {
-        val model = FileUtil.loadMappedFile(context, "head_detector.tflite")
-        val opts = Interpreter.Options().apply {
-            setNumThreads(4)
+        findViewById<Button>(R.id.btnShizuku).setOnClickListener {
+            ShizukuHelper.request()
+            refresh()
         }
-        interpreter = Interpreter(model, opts)
+
+        findViewById<Button>(R.id.btnOverlay).setOnClickListener {
+            if (!Settings.canDrawOverlays(this)) {
+                startActivity(
+                    Intent(
+                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                        Uri.parse("package:$packageName")
+                    )
+                )
+            } else {
+                refresh()
+            }
+        }
+
+        findViewById<Button>(R.id.btnStart).setOnClickListener {
+            startCapture()
+        }
+
+        findViewById<Button>(R.id.btnStop).setOnClickListener {
+            stopService(Intent(this, CaptureService::class.java))
+        }
+
+        refresh()
     }
 
-    fun detect(src: Bitmap): List<Detection> {
-        val ti = imageProcessor.process(TensorImage.fromBitmap(src))
-        val out = Array(1) { Array(5) { FloatArray(8400) } }
-        interpreter.run(ti.buffer, out)
-
-        val confThr = 0.45f
-        val res = ArrayList<Detection>()
-        for (i in 0 until 8400) {
-            val c = out[0][4][i]
-            if (c < confThr) continue
-            val cx = out[0][0][i] / inputSize
-            val cy = out[0][1][i] / inputSize
-            val w  = out[0][2][i] / inputSize
-            val h  = out[0][3][i] / inputSize
-            res.add(Detection(cx - w/2, cy - h/2, w, h, c))
-        }
-        return nms(res, 0.45f)
+    private fun refresh() {
+        val s = StringBuilder()
+        s.append("Shizuku: ")
+            .append(if (ShizukuHelper.isGranted()) "granted" else "belum")
+            .append("\n")
+        s.append("Overlay: ")
+            .append(if (Settings.canDrawOverlays(this)) "ok" else "belum")
+        status.text = s.toString()
     }
 
-    private fun nms(list: List<Detection>, thr: Float): List<Detection> {
-        val s = list.sortedByDescending { it.conf }.toMutableList()
-        val keep = ArrayList<Detection>()
-        while (s.isNotEmpty()) {
-            val b = s.removeAt(0)
-            keep.add(b)
-            s.removeAll { iou(b, it) > thr }
+    private fun startCapture() {
+        if (!Settings.canDrawOverlays(this)) {
+            Toast.makeText(this, "Kasih izin overlay dulu", Toast.LENGTH_SHORT).show()
+            return
         }
-        return keep
+        val mgr = getSystemService(MediaProjectionManager::class.java)
+        startActivityForResult(mgr.createScreenCaptureIntent(), 2001)
     }
 
-    private fun iou(a: Detection, b: Detection): Float {
-        val x1 = maxOf(a.x, b.x); val y1 = maxOf(a.y, b.y)
-        val x2 = minOf(a.x + a.w, b.x + b.w); val y2 = minOf(a.y + a.h, b.y + b.h)
-        val inter = maxOf(0f, x2 - x1) * maxOf(0f, y2 - y1)
-        val uni = a.w * a.h + b.w * b.h - inter
-        return if (uni <= 0f) 0f else inter / uni
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 2001 && resultCode == RESULT_OK && data != null) {
+            val i = Intent(this, CaptureService::class.java).apply {
+                putExtra("code", resultCode)
+                putExtra("data", data)
+            }
+            startForegroundService(i)
+        }
     }
 }
