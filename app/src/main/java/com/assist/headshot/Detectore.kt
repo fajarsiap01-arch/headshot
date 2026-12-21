@@ -3,8 +3,6 @@ package com.assist.headshot
 import android.content.Context
 import android.graphics.Bitmap
 import org.tensorflow.lite.Interpreter
-import org.tensorflow.lite.gpu.CompatibilityList
-import org.tensorflow.lite.gpu.GpuDelegate
 import org.tensorflow.lite.support.common.FileUtil
 import org.tensorflow.lite.support.common.ops.NormalizeOp
 import org.tensorflow.lite.support.image.ImageProcessor
@@ -28,15 +26,10 @@ class Detector(context: Context) {
         val model = FileUtil.loadMappedFile(context, "head_detector.tflite")
         val opts = Interpreter.Options().apply {
             setNumThreads(4)
-            val compat = CompatibilityList()
-            if (compat.isDelegateSupportedOnThisDevice) {
-                addDelegate(GpuDelegate(compat.bestOptionsForThisDevice))
-            }
         }
         interpreter = Interpreter(model, opts)
     }
 
-    /** Output shape: [1, 5, 8400] — satu class "head". */
     fun detect(src: Bitmap): List<Detection> {
         val ti = imageProcessor.process(TensorImage.fromBitmap(src))
         val out = Array(1) { Array(5) { FloatArray(8400) } }
