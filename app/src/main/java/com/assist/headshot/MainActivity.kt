@@ -1,6 +1,5 @@
 package com.assist.headshot
 
-import com.assist.headshot.R
 import android.content.Intent
 import android.media.projection.MediaProjectionManager
 import android.net.Uri
@@ -10,6 +9,7 @@ import android.widget.Button
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import com.assist.headshot.R
 
 class MainActivity : AppCompatActivity() {
 
