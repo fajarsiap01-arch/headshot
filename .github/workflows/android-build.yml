@@ -23,21 +23,18 @@ jobs:
         with:
           gradle-version: '8.5'
 
+      - name: Force compileSdk 34
+        run: |
+          if [ -f "app/build.gradle.kts" ]; then
+            sed -i -E 's/compileSdk *= *[0-9]+/compileSdk = 34/' app/build.gradle.kts
+            sed -i -E 's/targetSdk *= *[0-9]+/targetSdk = 34/' app/build.gradle.kts
+          elif [ -f "app/build.gradle" ]; then
+            sed -i -E 's/compileSdk *= *[0-9]+/compileSdk = 34/' app/build.gradle
+            sed -i -E 's/targetSdk *= *[0-9]+/targetSdk = 34/' app/build.gradle
+          fi
+
       - name: Create local.properties
         run: echo "sdk.dir=$ANDROID_HOME" > local.properties
-
-      - name: Show project files
-        run: |
-          echo "=== ROOT ==="
-          ls -la
-          echo "=== app/ ==="
-          ls -la app/ || true
-          echo "=== build.gradle.kts ==="
-          cat build.gradle.kts || true
-          echo "=== settings.gradle.kts ==="
-          cat settings.gradle.kts || true
-          echo "=== app/build.gradle.kts ==="
-          cat app/build.gradle.kts || true
 
       - name: Build Debug APK
         id: build
@@ -47,15 +44,15 @@ jobs:
           gradle assembleDebug --stacktrace --no-daemon > build.log 2>&1
           code=$?
           echo "exit_code=$code" >> $GITHUB_OUTPUT
-          tail -n 120 build.log
+          tail -n 100 build.log
           exit $code
 
       - name: Print error to Summary
         if: always()
         run: |
-          echo "## Build Log (last 120 lines)" >> $GITHUB_STEP_SUMMARY
+          echo "## Build Error (100 lines)" >> $GITHUB_STEP_SUMMARY
           echo '```' >> $GITHUB_STEP_SUMMARY
-          tail -n 120 build.log >> $GITHUB_STEP_SUMMARY || echo "no build.log" >> $GITHUB_STEP_SUMMARY
+          tail -n 100 build.log >> $GITHUB_STEP_SUMMARY || echo "no build.log" >> $GITHUB_STEP_SUMMARY
           echo '```' >> $GITHUB_STEP_SUMMARY
 
       - name: Upload build log
