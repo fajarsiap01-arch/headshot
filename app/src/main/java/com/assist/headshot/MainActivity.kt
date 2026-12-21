@@ -1,5 +1,6 @@
 package com.assist.headshot
 
+import com.assist.headshot.R
 import android.content.Intent
 import android.media.projection.MediaProjectionManager
 import android.net.Uri
